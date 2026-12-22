@@ -9,8 +9,7 @@ local Enabled, Mode, Alive = false, "Walk", true
 local Skip = setmetatable({}, { __mode = "k" }) -- target -> time it can be retried
 
 local RETRY_AFTER = 60  -- seconds before the same character can be tried again
-local WALK_TIMEOUT = 12 -- seconds before giving up on one character
-local BLOCKED = { "house", "shop", "stall", "board", "floor", "tree", "lamp" }
+local WALK_TIMEOUT = 30 -- seconds before giving up on one character
 
 ---------------- GUI ----------------
 local GUI = Instance.new("ScreenGui")
@@ -107,11 +106,6 @@ local endConnection = UserInputService.InputEnded:Connect(function(input)
 end)
 
 ---------------- DETECTION ----------------
-local function isOrange(color)
-    local h, s, v = Color3.toHSV(color)
-    return h >= 0.035 and h <= 0.11 and s >= 0.55 and v >= 0.6
-end
-
 local function isPlayerThing(obj)
     while obj and obj ~= Workspace do
         if obj:IsA("Model") and Players:GetPlayerFromCharacter(obj) then return true end
@@ -120,70 +114,13 @@ local function isPlayerThing(obj)
     return false
 end
 
-local function visibleParts(obj)
-    local parts = {}
-    if obj:IsA("BasePart") then table.insert(parts, obj) end
-    for _, d in ipairs(obj:GetDescendants()) do
-        if d:IsA("BasePart") and d.Transparency < 1 then table.insert(parts, d) end
-        if #parts > 60 then break end
-    end
-    return parts
-end
-
-local function isGingerbread(obj)
-    local name = obj.Name:lower()
-    for _, word in ipairs(BLOCKED) do
-        if name:find(word) then return false end
-    end
-
-    local size
-    if obj:IsA("Model") then
-        local _, boxSize = obj:GetBoundingBox()
-        size = boxSize
-    else
-        size = obj.Size
-    end
-    -- must be roughly character sized (rejects floors and buildings)
-    if size.Y < 2 or size.Y > 12 or size.X > 10 or size.Z > 10 then return false end
-
-    local parts = visibleParts(obj)
-    if #parts == 0 or #parts > 60 then return false end
-
-    if name:find("ginger") then return true end
-
-    -- colour match: upright, multi-part (or Humanoid) model that is mostly orange
-    if not obj:IsA("Model") then return false end
-    if #parts < 4 and not obj:FindFirstChildOfClass("Humanoid") then return false end
-    if size.Y < math.max(size.X, size.Z) * 0.8 then return false end
-
-    local orange, total = 0, 0
-    for _, p in ipairs(parts) do
-        local volume = p.Size.X * p.Size.Y * p.Size.Z
-        total = total + volume
-        if isOrange(p.Color) then orange = orange + volume end
-    end
-    return total > 0 and orange / total >= 0.5
-end
-
 local function findTargets()
-    local found, taken = {}, {}
-    for i, obj in ipairs(Workspace:GetDescendants()) do
-        if i % 3000 == 0 then task.wait() end -- avoid freezing
-        local candidate = obj:IsA("Model")
-            or (obj:IsA("BasePart") and obj.Name:lower():find("ginger"))
-        if candidate and obj.Parent then
-            local parent, inside = obj.Parent, false
-            while parent and parent ~= Workspace do
-                if taken[parent] then inside = true break end
-                parent = parent.Parent
-            end
-            if not inside then
-                local ok, match = pcall(isGingerbread, obj)
-                if ok and match and not isPlayerThing(obj) then
-                    taken[obj] = true
-                    table.insert(found, obj)
-                end
-            end
+    local found = {}
+    local folder = Workspace:FindFirstChild("Christmas Event")
+    if not folder then return found end
+    for _, obj in ipairs(folder:GetChildren()) do
+        if obj.Name == "Gingerbread" and obj:IsA("BasePart") and obj.Transparency < 1 then
+            table.insert(found, obj)
         end
     end
     return found
@@ -198,16 +135,7 @@ local function getCharacter()
 end
 
 local function getTouchPart(target)
-    local parts = visibleParts(target)
-    -- include invisible hitboxes that have a touch listener
-    for _, d in ipairs(target:GetDescendants()) do
-        if d.Name == "TouchInterest" and d.Parent:IsA("BasePart") then
-            return d.Parent
-        end
-    end
-    if target:FindFirstChild("TouchInterest") then return target end
-    if target:IsA("Model") and target.PrimaryPart then return target.PrimaryPart end
-    return target:FindFirstChild("HumanoidRootPart") or parts[1]
+    return target -- each Gingerbread is a single MeshPart
 end
 
 local function touch(root, part)
@@ -225,7 +153,7 @@ local function collect(target)
     if not char then return end
     local started, lastPos, lastCheck = os.clock(), root.Position, os.clock()
 
-    while Alive and Enabled and target.Parent and os.clock() - started < WALK_TIMEOUT do
+    while Alive and Enabled and target.Parent and target.Transparency < 1 and os.clock() - started < WALK_TIMEOUT do
         if Player.Character ~= char or not root.Parent or hum.Health <= 0 then return end
         local part = getTouchPart(target)
         if not part or not part.Parent then break end
@@ -337,7 +265,7 @@ task.spawn(function()
             local ok, err = pcall(function()
                 local target = nearestTarget()
                 if target and Enabled then
-                    Status.Text = "Going to " .. target.Name
+                    Status.Text = "Collecting... " .. #findTargets() .. " found"
                     collect(target)
                 else
                     Status.Text = "Searching..."
