@@ -294,20 +294,33 @@ end)
 Scan.MouseButton1Click:Connect(function()
     local _, root = getCharacter()
     if not root then return end
-    print("[Gingerbread] ---- matches ----")
-    local targets = findTargets()
-    for _, t in ipairs(targets) do print("MATCH", t:GetFullName()) end
-    print("[Gingerbread] ---- parts within 15 studs ----")
-    local count = 0
+    local lines = {}
+    local function describe(label, obj)
+        local text = label .. " " .. obj:GetFullName() .. " [" .. obj.ClassName .. "]"
+        if obj:IsA("BasePart") then
+            text = text .. " size=" .. tostring(obj.Size) .. " color=" .. tostring(obj.Color)
+        end
+        table.insert(lines, text)
+    end
+
+    -- nearby parts first: stand next to a gingerbread character before scanning
+    local near = 0
     for _, p in ipairs(Workspace:GetDescendants()) do
         if p:IsA("BasePart") and not isPlayerThing(p)
-            and (p.Position - root.Position).Magnitude < 15 then
-            print(p:GetFullName(), p.ClassName, tostring(p.Size), tostring(p.Color))
-            count = count + 1
-            if count >= 80 then break end
+            and (p.Position - root.Position).Magnitude < 12 then
+            describe("NEAR", p)
+            near = near + 1
+            if near >= 40 then break end
         end
     end
-    Status.Text = #targets .. " match(es). Check F9 console"
+
+    local targets = findTargets()
+    for i = 1, math.min(#targets, 40) do describe("MATCH", targets[i]) end
+
+    local report = table.concat(lines, "\n")
+    print(report)
+    local copied = setclipboard and pcall(setclipboard, report)
+    Status.Text = #targets .. " matches. " .. (copied and "Copied!" or "Type /console")
 end)
 
 Close.MouseButton1Click:Connect(function()
