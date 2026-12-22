@@ -1,162 +1,167 @@
 
--- Gingerbread Auto Collector
+-- Gingerbread Scanner v2
 -- Kingdom of Essentia Tycoon
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
 
 local Player = Players.LocalPlayer
-local Enabled = false
-local Mode = "Walk"
-local Collected = {}
 
 local GUI = Instance.new("ScreenGui")
-GUI.Name = "GingerbreadCollector"
+GUI.Name = "GingerbreadScanner"
 GUI.ResetOnSpawn = false
-
-pcall(function()
-    GUI.Parent = game:GetService("CoreGui")
-end)
-
-if not GUI.Parent then
-    GUI.Parent = Player:WaitForChild("PlayerGui")
-end
+GUI.Parent = Player:WaitForChild("PlayerGui")
 
 local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 210, 0, 150)
-Frame.Position = UDim2.new(0.5, -105, 0.5, -75)
-Frame.BackgroundColor3 = Color3.fromRGB(35, 25, 20)
+Frame.Size = UDim2.fromOffset(270, 300)
+Frame.Position = UDim2.new(0.5, -135, 0.4, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(40, 25, 40)
+Frame.BorderSizePixel = 0
 Frame.Parent = GUI
 
-local function makeButton(name, text, y)
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 12)
+Corner.Parent = Frame
+
+-- Draggable GUI
+local dragging = false
+local dragStart, startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    Frame.Position = UDim2.new(
+        startPos.X.Scale,
+        startPos.X.Offset + delta.X,
+        startPos.Y.Scale,
+        startPos.Y.Offset + delta.Y
+    )
+end
+
+Frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        update(input)
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+local function button(text, y, height)
     local b = Instance.new("TextButton")
-    b.Name = name
-    b.Size = UDim2.new(1, -20, 0, 32)
-    b.Position = UDim2.new(0, 10, 0, y)
+    b.Size = UDim2.new(1, -16, 0, height)
+    b.Position = UDim2.fromOffset(8, y)
+    b.BackgroundColor3 = Color3.fromRGB(145, 65, 120)
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.TextSize = 15
     b.Text = text
-    b.TextColor3 = Color3.new(1,1,1)
-    b.BackgroundColor3 = Color3.fromRGB(120, 65, 25)
     b.Parent = Frame
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 7)
+    c.Parent = b
+
     return b
 end
 
 local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 25)
-Title.Text = "Gingerbread Collector"
-Title.TextColor3 = Color3.new(1,1,1)
+Title.Size = UDim2.new(1, 0, 0, 35)
 Title.BackgroundTransparency = 1
+Title.Text = "GINGERBREAD SCANNER"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 17
 Title.Parent = Frame
 
-local Toggle = makeButton("Toggle", "Auto Collect: OFF", 30)
-local Walk = makeButton("Walk", "Mode: Walk", 68)
-local Close = makeButton("Close", "Close GUI", 106)
+local Scan = button("SCAN NEARBY OBJECTS", 42, 35)
 
--- Gingerbread Name Scanner
+local Results = Instance.new("TextLabel")
+Results.Size = UDim2.new(1, -16, 0, 170)
+Results.Position = UDim2.fromOffset(8, 84)
+Results.BackgroundColor3 = Color3.fromRGB(25, 20, 30)
+Results.TextColor3 = Color3.new(1,1,1)
+Results.TextSize = 12
+Results.TextWrapped = true
+Results.TextYAlignment = Enum.TextYAlignment.Top
+Results.TextXAlignment = Enum.TextXAlignment.Left
+Results.Text = "Stand near Gingerbread and press SCAN."
+Results.Parent = Frame
 
-local ScanButton = Instance.new("TextButton")
-ScanButton.Size = UDim2.new(1, -20, 0, 32)
-ScanButton.Position = UDim2.new(0, 10, 0, 144)
-ScanButton.Text = "SCAN GINGERBREAD"
-ScanButton.TextColor3 = Color3.new(1,1,1)
-ScanButton.BackgroundColor3 = Color3.fromRGB(180, 100, 35)
-ScanButton.Parent = Frame
+local Close = button("CLOSE", 260, 30)
 
-ScanButton.MouseButton1Click:Connect(function()
+local function scan()
     local character = Player.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
 
     if not root then return end
 
-    print("=== NEARBY OBJECT SCAN ===")
-
-    local results = {}
+    local candidates = {}
 
     for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            local distance = (obj.Position - root.Position).Magnitude
+        if obj:IsA("Model") or obj:IsA("BasePart") then
+            local part = obj:IsA("Model")
+                and obj.PrimaryPart
+                or obj
 
-            if distance <= 100 then
-                local name = obj.Name:lower()
+            if part then
+                local distance = (part.Position - root.Position).Magnitude
 
-                if name:find("ginger")
-                or name:find("cookie")
-                or name:find("collect")
-                or name:find("event") then
+                if distance <= 60 then
+                    local name = obj.Name:lower()
+                    local named = name:find("ginger")
+                        or name:find("cookie")
+                        or name:find("collect")
 
-                    table.insert(results,
-                        obj:GetFullName())
-                end
-            end
-        end
-    end
+                    local orange = false
+                    if part:IsA("BasePart") then
+                        local c = part.Color
+                        orange = c.R > 0.65
+                            and c.G > 0.15
+                            and c.G < 0.65
+                            and c.B < 0.3
+                    end
 
-    for _, name in ipairs(results) do
-        print(name)
-    end
-
-    print("Found:", #results)
-end)
-
-Toggle.MouseButton1Click:Connect(function()
-    Enabled = not Enabled
-    Toggle.Text = Enabled and "Auto Collect: ON" or "Auto Collect: OFF"
-end)
-
-Walk.MouseButton1Click:Connect(function()
-    Mode = Mode == "Walk" and "Teleport" or "Walk"
-    Walk.Text = "Mode: " .. Mode
-end)
-
-Close.MouseButton1Click:Connect(function()
-    Enabled = false
-    GUI:Destroy()
-end)
-
-local function findGingerbread()
-    local found = {}
-
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            local name = obj.Name:lower()
-            local c = obj.Color
-
-            if name:find("ginger") or
-            (c.R > 0.65 and c.G > 0.15
-            and c.G < 0.65 and c.B < 0.3) then
-                table.insert(found, obj)
-            end
-        end
-    end
-
-    return found
-end
-
-task.spawn(function()
-    while GUI.Parent do
-        task.wait(2)
-
-        if Enabled then
-            local character = Player.Character
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-
-            if root and humanoid then
-                for _, target in ipairs(findGingerbread()) do
-                    if not Enabled then break end
-
-                    if target.Parent and not Collected[target] then
-                        Collected[target] = true
-
-                        if Mode == "Teleport" then
-                            root.CFrame = target.CFrame + Vector3.new(0, 3, 0)
-                        else
-                            humanoid:MoveTo(target.Position)
-                        end
-
-                        task.wait(2)
+                    if named or orange then
+                        table.insert(candidates,
+                            string.format("%s | %.1f studs | %s",
+                            obj:GetFullName(),
+                            distance,
+                            named and "NAME MATCH" or "COLOUR MATCH"))
                     end
                 end
             end
         end
     end
+
+    local output = "SCAN RESULTS:\n"
+    for i = 1, math.min(#candidates, 12) do
+        output = output .. "\n" .. i .. ". " .. candidates[i]
+    end
+
+    if #candidates == 0 then
+        output = output .. "\nNo candidates found."
+    end
+
+    Results.Text = output
+end
+
+Scan.MouseButton1Click:Connect(scan)
+
+Close.MouseButton1Click:Connect(function()
+    GUI:Destroy()
 end)
