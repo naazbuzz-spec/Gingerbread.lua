@@ -6,6 +6,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Player = Players.LocalPlayer
 local Enabled, Mode, Alive = false, "Walk", true
+local SkipSky = false
+local SKY_HEIGHT = 25 -- studs above the lowest gingerbread counts as "sky"
 local Skip = setmetatable({}, { __mode = "k" }) -- target -> time it can be retried
 
 local RETRY_AFTER = 60  -- seconds before the same character can be tried again
@@ -40,7 +42,7 @@ if not mount() then
 end
 
 local Frame = Instance.new("Frame")
-Frame.Size = UDim2.new(0, 210, 0, 204)
+Frame.Size = UDim2.new(0, 210, 0, 238)
 Frame.Position = UDim2.new(0.5, -105, 0.3, 0)
 Frame.BackgroundColor3 = Color3.fromRGB(35, 25, 20)
 Frame.Active = true
@@ -76,7 +78,8 @@ local Toggle = makeButton("Auto Collect: OFF", 30)
 local ModeButton = makeButton("Mode: Walk", 64)
 local Scan = makeButton("Scan (print to console)", 98)
 local Close = makeButton("Close GUI", 132)
-local Status = makeLabel("Idle", 170, 28, 12)
+local Sky = makeButton("Sky ones: collect", 166)
+local Status = makeLabel("Idle", 204, 28, 12)
 
 -- dragging (mouse and touch), by the title bar
 local dragInput, dragStart, startPos
@@ -159,8 +162,15 @@ local function collect(target)
         if not part or not part.Parent then break end
 
         if Mode == "Teleport" then
-            root.CFrame = CFrame.new(part.Position + Vector3.new(0, 1, 0))
-            task.wait(0.3)
+            -- hold on the target so you do not fall off before it registers
+            for step = 1, 15 do
+                if not (Enabled and root.Parent and part.Parent and part.Transparency < 1) then break end
+                local bob = (step % 2 == 0) and 0.5 or -0.5
+                root.CFrame = CFrame.new(part.Position + Vector3.new(0, bob, 0))
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                if step % 5 == 0 then touch(root, part) end
+                task.wait(0.1)
+            end
         else
             hum:MoveTo(part.Position)
             task.wait(0.2)
@@ -181,7 +191,10 @@ local function collect(target)
     end
 
     -- only mark it if we were not interrupted by the OFF button
-    if Enabled then Skip[target] = os.clock() + RETRY_AFTER end
+    if Enabled then
+        local gone = not target.Parent or target.Transparency >= 1
+        Skip[target] = os.clock() + (gone and RETRY_AFTER or 10)
+    end
 end
 
 local function nearestTarget()
@@ -189,8 +202,11 @@ local function nearestTarget()
     local _, root = getCharacter()
     if not root then return nil end
     local best, bestDistance
+    local ground = math.huge
+    for _, target in ipairs(targets) do ground = math.min(ground, target.Position.Y) end
     for _, target in ipairs(targets) do
-        if target.Parent and os.clock() >= (Skip[target] or 0) then
+        local tooHigh = SkipSky and target.Position.Y > ground + SKY_HEIGHT
+        if target.Parent and not tooHigh and os.clock() >= (Skip[target] or 0) then
             local part = getTouchPart(target)
             if part then
                 local distance = (part.Position - root.Position).Magnitude
@@ -217,6 +233,11 @@ end)
 ModeButton.MouseButton1Click:Connect(function()
     Mode = Mode == "Walk" and "Teleport" or "Walk"
     ModeButton.Text = "Mode: " .. Mode
+end)
+
+Sky.MouseButton1Click:Connect(function()
+    SkipSky = not SkipSky
+    Sky.Text = SkipSky and "Sky ones: skip" or "Sky ones: collect"
 end)
 
 Scan.MouseButton1Click:Connect(function()
