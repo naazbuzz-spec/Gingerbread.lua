@@ -51,6 +51,52 @@ local Toggle = makeButton("Toggle", "Auto Collect: OFF", 30)
 local Walk = makeButton("Walk", "Mode: Walk", 68)
 local Close = makeButton("Close", "Close GUI", 106)
 
+-- Gingerbread Name Scanner
+
+local ScanButton = Instance.new("TextButton")
+ScanButton.Size = UDim2.new(1, -20, 0, 32)
+ScanButton.Position = UDim2.new(0, 10, 0, 144)
+ScanButton.Text = "SCAN GINGERBREAD"
+ScanButton.TextColor3 = Color3.new(1,1,1)
+ScanButton.BackgroundColor3 = Color3.fromRGB(180, 100, 35)
+ScanButton.Parent = Frame
+
+ScanButton.MouseButton1Click:Connect(function()
+    local character = Player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+
+    if not root then return end
+
+    print("=== NEARBY OBJECT SCAN ===")
+
+    local results = {}
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            local distance = (obj.Position - root.Position).Magnitude
+
+            if distance <= 100 then
+                local name = obj.Name:lower()
+
+                if name:find("ginger")
+                or name:find("cookie")
+                or name:find("collect")
+                or name:find("event") then
+
+                    table.insert(results,
+                        obj:GetFullName())
+                end
+            end
+        end
+    end
+
+    for _, name in ipairs(results) do
+        print(name)
+    end
+
+    print("Found:", #results)
+end)
+
 Toggle.MouseButton1Click:Connect(function()
     Enabled = not Enabled
     Toggle.Text = Enabled and "Auto Collect: ON" or "Auto Collect: OFF"
