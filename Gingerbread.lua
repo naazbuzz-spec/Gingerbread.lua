@@ -108,45 +108,61 @@ local function scan()
     local character = Player.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
 
-    if not root then return end
+    if not root then
+        Results.Text = "Character not found."
+        return
+    end
 
     local candidates = {}
+    local checked = {}
 
     for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("Model") or obj:IsA("BasePart") then
-            local part = obj:IsA("Model")
-                and obj.PrimaryPart
-                or obj
+        if obj:IsA("Model") then
+            local ok, cf = pcall(function()
+                local box = obj:GetBoundingBox()
+                return box
+            end)
 
-            if part then
-                local distance = (part.Position - root.Position).Magnitude
+            if ok and cf then
+                local distance = (cf.Position - root.Position).Magnitude
 
                 if distance <= 60 then
                     local name = obj.Name:lower()
-                    local named = name:find("ginger")
-                        or name:find("cookie")
-                        or name:find("collect")
 
-                    local orange = false
-                    if part:IsA("BasePart") then
-                        local c = part.Color
-                        orange = c.R > 0.65
-                            and c.G > 0.15
-                            and c.G < 0.65
-                            and c.B < 0.3
-                    end
-
-                    if named or orange then
+                    if name:find("ginger")
+                    or name:find("cookie")
+                    or name:find("event") then
                         table.insert(candidates,
-                            string.format("%s | %.1f studs | %s",
-                            obj:GetFullName(),
-                            distance,
-                            named and "NAME MATCH" or "COLOUR MATCH"))
+                            obj:GetFullName())
                     end
                 end
             end
         end
     end
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("BasePart") and not checked[obj] then
+            local distance = (obj.Position - root.Position).Magnitude
+            local c = obj.Color
+
+            if distance <= 60
+            and c.R > 0.65
+            and c.G > 0.15 and c.G < 0.65
+            and c.B < 0.3 then
+                table.insert(candidates,
+                    obj:GetFullName() .. " [ORANGE PART]")
+                checked[obj] = true
+            end
+        end
+    end
+
+    Results.Text = "FOUND " .. #candidates .. " CANDIDATES:\n\n"
+
+    for i = 1, math.min(#candidates, 15) do
+        Results.Text = Results.Text .. candidates[i] .. "\n"
+    end
+end
+
 
     local output = "SCAN RESULTS:\n"
     for i = 1, math.min(#candidates, 12) do
