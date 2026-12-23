@@ -346,22 +346,22 @@ local function collectOne(target)
         if on.Teleport then
             root.CFrame = CFrame.new(target.Position + Vector3.new(0, 1, 0))
             root.AssemblyLinearVelocity = Vector3.zero
-            task.wait(0.15)
+            task.wait(0.1)
         else
             hum:MoveTo(target.Position)
-            task.wait(0.3)
+            task.wait(0.2)
         end
 
         local offset = root.Position - target.Position
         if Vector3.new(offset.X, 0, offset.Z).Magnitude < 5 and math.abs(offset.Y) < 8 then
             -- stay on it a moment so the touch registers
-            for _ = 1, 5 do
+            for _ = 1, 3 do
                 if not target.Parent then break end
                 touch(root, target)
                 if on.Teleport then
                     root.CFrame = CFrame.new(target.Position + Vector3.new(0, 1, 0))
                 end
-                task.wait(0.15)
+                task.wait(0.1)
             end
             break
         end
@@ -398,7 +398,7 @@ task.spawn(function()
         elseif not (on.Buy or on.Harvest or on.Remove or on.Sow or on.Collect) then
             status.Text = "Idle"
         end
-        task.wait(on.Collect and 0.5 or 1.5)
+        task.wait(on.Collect and 0.1 or 1.5)
     end
     stop()
 end)
